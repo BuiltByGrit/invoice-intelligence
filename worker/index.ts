@@ -25,8 +25,11 @@ import { Store } from './store';
 type App = { Bindings: Env; Variables: { store: Store } };
 type Ctx = Context<App>;
 
-/** An extraction still marked as running after this long was interrupted and may be retried. */
-const STALE_MS = 3 * 60_000;
+/**
+ * An extraction still marked as running after this long was interrupted and may be retried.
+ * Longer than two attempts at the 120 s maximum timeout, so a live call is never paid for twice.
+ */
+const STALE_MS = 5 * 60_000;
 
 class HttpError extends Error {
   constructor(
