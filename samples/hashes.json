@@ -1,0 +1,16 @@
+{
+  "ontario-hst": "fa96bab69fa29c012d1f3b10fadbec9ad0c9e9eec91b2078000b6a9c5974d392",
+  "incorrect-tax": "5430853f26c959c5633bd78353c49ab2b89959f309a1528acb13e4ddf459c1de",
+  "incorrect-total": "2e846e2ef7142fee34f1c3d4933e41cd08365a5d05bf8871dd27955c6ba3ac02",
+  "exact-duplicate": "fa96bab69fa29c012d1f3b10fadbec9ad0c9e9eec91b2078000b6a9c5974d392",
+  "potential-duplicate": "9144bc28c6b4f6fc652fcd28db4768a0015b842ba264a99f9a59ade76e7a168d",
+  "missing-number": "760e3a707308ae471e722207fed8334d79b6d3b09c2e76bd91ec7f34e263b889",
+  "missing-vendor": "635852513e3c31c32d866106e3d664a473fdab422dcd7d536d516126e4c3825c",
+  "multiple-lines": "902d77fde723e73a630babd7789ae36b0402776675187b7924845baa9ae11d4d",
+  "tax-exempt": "f631c375816bda2bfe40a6b69a93d1f67ef02f4fbfb4bf6ce7cfe57639b80c74",
+  "discount-shipping": "836d4c97dbf7ac0a20a35a2fdb8c22442c85e76e99bc44aedf7a50f692120873",
+  "bc-gst-pst": "5b538d087e8768a3ab06fd976499c29018eee67c73099765ae71837ae82a7f39",
+  "quebec-french": "daff5b5fdd7f9d04e6cdf16eaca8a9c589ed739e45767d1e39c5fbb5a57b5372",
+  "embedded-instructions": "ea37e85feb408fc04c93ee6e8cdab3ec368c5ee19aab34c39717d508fc5263f7",
+  "currency-dates": "7b32a2d3641a2f123157fe50bf1a507fe75e1712efd9eefc5c5722e333e4126b"
+}

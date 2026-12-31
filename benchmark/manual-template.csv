@@ -1,0 +1,13 @@
+sample,manual_seconds,manual_errors,assisted_seconds,assisted_errors
+01-ontario-hst.pdf,,,,
+02-incorrect-tax.pdf,,,,
+03-incorrect-total.pdf,,,,
+05-potential-duplicate.pdf,,,,
+06-missing-invoice-number.pdf,,,,
+07-missing-vendor.pdf,,,,
+08-multiple-line-items.pdf,,,,
+09-tax-exempt.pdf,,,,
+10-discount-and-shipping.pdf,,,,
+11-bc-gst-pst.png,,,,
+12-quebec-french.jpg,,,,
+14-currency-and-dates.pdf,,,,

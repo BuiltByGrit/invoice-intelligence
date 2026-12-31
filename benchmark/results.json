@@ -1,0 +1,19 @@
+{
+  "executedAt": "2026-12-31T22:24:49.412Z",
+  "node": "v22.24.0",
+  "dataset": 14,
+  "rules": {
+    "checks": {
+      "correct": 154,
+      "total": 154
+    },
+    "duplicates": {
+      "correct": 14,
+      "total": 14
+    },
+    "misses": [],
+    "averageMs": 1.4020683571428623,
+    "samples": 14
+  },
+  "ai": null
+}
