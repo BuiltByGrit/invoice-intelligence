@@ -11,6 +11,7 @@
     "dev": "vite",
     "dev:worker": "npm run db:local && wrangler dev --port 8787",
     "build": "npm run typecheck && vite build",
+    "build:demo": "npm run typecheck && vite build --mode demo",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "npm run test:unit && npm run test:integration",
@@ -22,7 +23,7 @@
     "benchmark:manual": "tsx scripts/benchmark-manual.ts",
     "db:local": "wrangler d1 migrations apply invoice-intelligence --local",
     "db:remote": "wrangler d1 migrations apply invoice-intelligence --remote",
-    "deploy:demo": "npm run build && wrangler deploy --env demo",
+    "deploy:demo": "npm run build:demo && wrangler deploy --env demo",
     "deploy": "npm run build && npm run db:remote && wrangler deploy --env=\"\""
   },
   "dependencies": {

@@ -24,6 +24,7 @@ Then check:
 
 1. `https://invoice.michaelsharan.com` opens and **Run the demonstration** lists 14 invoices.
 2. `https://invoice.michaelsharan.com/api/invoices` returns `503`, confirming the private API is off.
+3. No **Owner sign-in** link appears. This build leaves out the private workspace.
 
 ## Option B: demonstration and private workspace
 

@@ -8,9 +8,12 @@ import { DemoWorkspace, DEMO_SOURCE, getSession, LiveWorkspace, signOut, type Se
 
 const TITLES: Record<string, string> = { overview: 'Overview', history: 'History', invoice: 'Invoice review' };
 
+/** `npm run build:demo` leaves out the private workspace, which has no database or key on that deployment. */
+const DEMO_ONLY = import.meta.env.MODE === 'demo';
+
 export function App() {
   const path = usePath();
-  const live = path === '/workspace' || path.startsWith('/workspace/');
+  const live = !DEMO_ONLY && (path === '/workspace' || path.startsWith('/workspace/'));
   const base = live ? '/workspace' : '';
   const [, section = '', id] = (live ? path.slice('/workspace'.length) : path).split('/');
   const page = section === '' ? 'overview' : section === 'history' ? 'history' : section === 'invoice' && id ? 'invoice' : 'missing';
@@ -62,7 +65,7 @@ export function App() {
                 )}
                 <Link className="link" href="/">Demonstration</Link>
               </>
-            ) : (
+            ) : !DEMO_ONLY && (
               <Link className="link" href="/workspace">Owner sign-in</Link>
             )}
           </div>
