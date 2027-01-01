@@ -2,11 +2,11 @@
 
 Target: `invoice.michaelsharan.com` on Cloudflare Workers.
 
-## Status on 2026-12-31: not deployed
+## Status on 2026-12-31: demonstration live
 
-The build and a deployment dry run succeeded. A real deployment was attempted from the development environment and stopped at the static file upload with `401 Unauthorized`. No Worker or domain was created. The likely cause is that environment's proxy, which replaces the short-lived upload token Wrangler uses. The available credential also had no access to D1 or DNS. Workers AI access was added later for the benchmark.
+Option A is deployed. The private workspace is not: it has no database, AI access or key there, and its API answers `503`. The three demonstration browser tests passed against the live address at desktop and mobile sizes.
 
-Deploy from your own computer to avoid both limits.
+Cloudflare adds its visitor-statistics script to pages on this domain. The demonstration's security policy blocks it, which appears as one console message. This is intended, because the demonstration promises that nothing is sent anywhere.
 
 ## Option A: public demonstration only
 

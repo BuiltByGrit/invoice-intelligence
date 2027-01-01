@@ -32,7 +32,7 @@ Run on 2027-01-01 (UTC) with Node.js 22.24.0 on Linux.
 - **Live AI inside a deployed Worker.** The benchmark ran the same provider code through Cloudflare's REST API. Automated tests use simulated responses.
 - **Live Anthropic extraction.**
 - **Real invoices.**
-- **The deployed site.** Deployment was attempted but did not complete. See [DEPLOYMENT.md](DEPLOYMENT.md).
+- **The private workspace on the deployed site.** Only the demonstration is deployed. See [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Import into an accounting system.**
 - **Browsers other than Chromium,** and physical phones.
 - **Independent security testing.**
