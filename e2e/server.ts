@@ -33,10 +33,10 @@ createServer((req, res) => {
 
 const state = mkdtempSync(join(tmpdir(), 'invoice-e2e-'));
 execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'invoice-intelligence', '--local', '--persist-to', state], { stdio: 'ignore', env: { ...process.env, CI: '1' } });
-const vars = { OWNER_ACCESS_KEY: E2E_ACCESS_KEY, ANTHROPIC_API_KEY: 'stand-in', ANTHROPIC_BASE_URL: `http://localhost:${aiPort}`, AI_TIMEOUT_MS: '5000' };
+const vars = { AI_PROVIDER: 'anthropic', AI_MODEL: 'stand-in', OWNER_ACCESS_KEY: E2E_ACCESS_KEY, ANTHROPIC_API_KEY: 'stand-in', ANTHROPIC_BASE_URL: `http://localhost:${aiPort}`, AI_TIMEOUT_MS: '5000' };
 const child = spawn(
   'npx',
-  ['wrangler', 'dev', '--port', String(port), '--persist-to', state, '--host', `localhost:${port}`, '--show-interactive-dev-session=false', ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])],
+  ['wrangler', 'dev', '--local', '--port', String(port), '--persist-to', state, '--host', `localhost:${port}`, '--show-interactive-dev-session=false', ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])],
   { stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
 );
 const stop = () => {

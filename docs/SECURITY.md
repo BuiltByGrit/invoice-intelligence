@@ -7,7 +7,7 @@
 | Visitors reaching private data | The demonstration never calls the API. Every private route requires the owner session. |
 | Stolen or forged sessions | Signed 8-hour cookie: HttpOnly, Secure, SameSite=Strict. Writes from other origins are refused. |
 | Guessing the access key | At least 24 characters, constant-time comparison, 5 attempts per minute per address |
-| AI cost abuse | Owner only, 10 extractions per minute, 50 per day, and no double charge for simultaneous requests |
+| AI cost abuse | Owner only, 10 extractions per minute, 50 per day, a daily Neuron budget that cannot exceed Cloudflare's free allowance, approved models only, and no automatic fallback to a paid provider |
 | Harmful files | Type detected from contents, 4 MB limit, truncated files refused |
 | Unsafe preview | PDFs are drawn to a canvas under a strict content security policy. Downloads are sandboxed attachments. |
 | Prompt injection | Documents are passed as untrusted data, the model has no tools, output must match the schema, suspicious text is flagged, and a person decides. |
@@ -19,7 +19,7 @@
 ## Where data goes
 
 - **Demonstration:** stays in the visitor's browser tab and ends with it.
-- **Private workspace:** files and data are stored in your D1 database. Each extraction sends the document to the configured AI provider, under that provider's terms.
+- **Private workspace:** files and data are stored in your D1 database. By default, extraction also stays on Cloudflare (Workers AI). If you select Anthropic, each document is sent there under its terms.
 
 ## Retention and deletion
 
@@ -40,7 +40,8 @@ The routes, session handling, storage, AI providers, file checks, export, header
 - One owner and one key. The audit trail records "owner", not individual people.
 - Signing out clears the browser's cookie. To invalidate a copied session, replace the access key.
 - Cloudflare applies rate limits per location, so they are approximate.
-- There is no limit on PDF pages and no malware scan.
+- There is no malware scan. Workers AI refuses a PDF with more than 40,000 bytes of text; the optional Anthropic provider has no page limit.
+- The injection warning is cautious. In the benchmark it also appeared on 2 of 13 harmless invoices.
 - Prompt-injection defences reduce risk but cannot guarantee a correct reading. Review remains essential.
 - The list shows the latest 500 invoices. The export includes every approved invoice.
 - The preview shows the first 10 pages. Download the original for the rest.

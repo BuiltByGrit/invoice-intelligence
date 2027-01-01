@@ -10,6 +10,7 @@
 - Invoice content is untrusted. It must not become instructions, HTML, a formula or a log line.
 - All SQL lives in `worker/store.ts`, with bound values.
 - Audit events are append-only.
+- Workers AI stays inside the free allowance. Only models with a verified price in `worker/providers/workers-ai.ts` may run, and every call reserves its worst case first. Never add an automatic fallback to a paid provider.
 - Never commit credentials, `.dev.vars` or real invoices.
 
 ## Method

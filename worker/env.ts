@@ -12,5 +12,6 @@ export interface Env {
   ANTHROPIC_BASE_URL?: string;
   AI_TIMEOUT_MS?: string;
   DAILY_EXTRACTION_LIMIT?: string;
+  DAILY_NEURON_LIMIT?: string;
   DOCUMENT_RETENTION_DAYS?: string;
 }

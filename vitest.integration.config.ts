@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { cloudflareTest } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 
 // The migration files are the schema under test, so they are applied as they ship.
-const migration = readFileSync('migrations/0001_init.sql', 'utf8');
+const migration = readdirSync('migrations').sort().map((f) => readFileSync(`migrations/${f}`, 'utf8')).join('\n');
 
 export default defineConfig({
   plugins: [

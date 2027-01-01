@@ -27,22 +27,26 @@ The reviewer sees the original beside the extracted data, with failed checks fir
 - **No silent gaps:** missing and uncertain fields are shown, never filled in.
 - **Accountable exceptions:** a failed check or suspected duplicate needs a written reason to approve.
 - **Traceability:** original and corrected values are kept in an append-only history.
+- **Cost control:** AI use is budgeted before each call and cannot exceed the free daily allowance through this application.
 - **Privacy:** the public demonstration and private invoices share no data.
 
 ## 5. Measured outcomes
 
-Measured on 14 synthetic invoices on 2026-12-31:
+Measured on 14 synthetic invoices. AI figures are from live Cloudflare Workers AI runs on 2027-01-01 (UTC):
 
 | Measure | Result |
 | --- | --- |
 | Validation results matching the expected status | 154 of 154 |
 | Duplicate results matching the expected matches | 14 of 14 |
-| Average rule processing time per invoice | 1.40 ms |
-| Automated checks passing | 152 of 152 ([details](TEST_RESULTS.md)) |
-| AI extraction accuracy | Not yet measured |
+| Average rule processing time per invoice | 1.17 ms |
+| Automated checks passing | 172 of 172 ([details](TEST_RESULTS.md)) |
+| AI fields read correctly, first run | 381 of 382 |
+| AI fields read correctly, three runs after fixes | 382 of 382 each time |
+| Average AI extraction time per invoice | 3.5 to 5.0 s after fixes |
+| Share of the free daily AI allowance for all 14 | 2.6% |
 | Time saved against manual entry | Not yet measured |
 
-The expected results were written alongside the rules, so these figures show that the rules work as designed. They do not predict accuracy on real invoices.
+The invoices are clean and synthetic, and the fixes were made after seeing the first run. The expected results were also written alongside the rules. These figures do not predict accuracy on real invoices.
 
 ## 6. Potential applications
 

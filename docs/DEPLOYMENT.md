@@ -4,13 +4,13 @@ Target: `invoice.michaelsharan.com` on Cloudflare Workers.
 
 ## Status on 2026-12-31: not deployed
 
-The build and a deployment dry run succeeded. A real deployment was attempted from the development environment and stopped at the static file upload with `401 Unauthorized`. No Worker or domain was created. The likely cause is that environment's proxy, which replaces the short-lived upload token Wrangler uses. The available credential also had no access to D1, Workers AI or DNS.
+The build and a deployment dry run succeeded. A real deployment was attempted from the development environment and stopped at the static file upload with `401 Unauthorized`. No Worker or domain was created. The likely cause is that environment's proxy, which replaces the short-lived upload token Wrangler uses. The available credential also had no access to D1 or DNS. Workers AI access was added later for the benchmark.
 
 Deploy from your own computer to avoid both limits.
 
 ## Option A: public demonstration only
 
-No database, AI key or secret is needed.
+No database, AI or secret is needed.
 
 ```sh
 npm ci
@@ -29,6 +29,8 @@ Then check:
 
 It replaces option A at the same address.
 
+Workers AI needs no key: the `AI` binding in `wrangler.jsonc` uses your account's free allowance. Anthropic is optional; see [Configuration](CONFIGURATION.md).
+
 1. Create the database:
 
    ```sh
@@ -42,11 +44,10 @@ It replaces option A at the same address.
    npm run deploy
    ```
 
-4. Add the secrets:
+4. Add the access key:
 
    ```sh
    npx wrangler secret put OWNER_ACCESS_KEY --env=""
-   npx wrangler secret put ANTHROPIC_API_KEY --env=""
    ```
 
 5. Open `/workspace`, sign in and process one **synthetic** sample from `public/samples/`.
@@ -56,7 +57,7 @@ Until step 4 is complete, the workspace stays closed.
 
 ## Deploying with an API token
 
-The token needs Workers Scripts: Edit, D1: Edit, and for the `michaelsharan.com` zone, Workers Routes: Edit and DNS: Edit.
+The token needs Workers Scripts: Edit, D1: Edit, Workers AI: Read and Edit, and for the `michaelsharan.com` zone, Workers Routes: Edit and DNS: Edit.
 
 ## Undo
 

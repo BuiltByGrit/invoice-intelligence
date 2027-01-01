@@ -88,7 +88,7 @@ export interface InvoiceRecord {
   fileSize: number;
   sha256: string;
   status: InvoiceStatus;
-  /** What produced the extraction, e.g. "anthropic:claude-opus-5-6" or "demo:stored". */
+  /** What produced the extraction, e.g. "workers-ai:@cf/google/gemma-4-26b-a4b-it" or "demo:stored". */
   source: string | null;
   original: InvoiceData | null;
   current: InvoiceData | null;

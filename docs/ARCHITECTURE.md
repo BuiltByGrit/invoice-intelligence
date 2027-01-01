@@ -62,4 +62,28 @@ Vendor names ignore case, accents, punctuation and legal suffixes. Invoice numbe
 
 ## AI providers
 
-`worker/providers/` holds one small interface with two implementations: `anthropic` and `workers-ai`. Add another by implementing `ExtractionProvider` and registering it in `index.ts`.
+`worker/providers/` holds one small interface with two implementations. `AI_PROVIDER` selects one; neither falls back to the other.
+
+- **`workers-ai` (default):** Gemma 4 26B. A PDF is converted to text by Cloudflare's free converter. PNG and JPG files go to the model's vision input. A PDF that is only a scan has no text, so the owner is asked to upload it as an image.
+- **`anthropic` (optional):** sends PDFs and images directly to Claude.
+
+Both must return JSON matching the same schema, which is checked again in code.
+
+### Why Gemma 4 26B
+
+Checked against Cloudflare's model catalogue, pricing and model pages on 2026-12-31:
+
+| Model | Vision | Free plan | JSON schema output | Neurons per million tokens, in / out |
+| --- | --- | --- | --- | --- |
+| **Gemma 4 26B** | Yes | No paid notice | Documented, and confirmed live | 9,091 / 27,273 |
+| Qwen 3.8 27B | Yes | No paid notice | Listed, not tested | 40,909 / 290,909 |
+| Llama 4 Scout | Yes | No paid notice | Listed, not tested | 24,545 / 77,273 |
+| Llama 3.2 11B Vision | Yes | Licence step first | Not documented | 4,410 / 61,493 |
+| Moondream 3.1 | Yes | No paid notice | Not documented | 27,273 / 90,909 |
+| DeepSeek V4.1 Flash, Inkling 2 Small | Yes | **Paid access required** | Listed, not tested | Not considered |
+
+Only Gemma was benchmarked. The comparison covers availability, format and price, not accuracy.
+
+### Usage limits
+
+Each call first reserves the most it could use (619 Neurons) in the same database statement that checks the daily budget. Simultaneous calls therefore cannot pass it together. Afterwards the reservation is replaced by the usage Cloudflare reports. If that is unknown, for example after a timeout, the full reservation stands.

@@ -1,8 +1,9 @@
 /**
  * Repeatable evaluation on the synthetic dataset.
  *   npm run benchmark          rules only: needs no credentials
- *   npm run benchmark -- --ai  also sends every sample to the configured Anthropic model (paid)
+ *   npm run benchmark -- --ai  also sends every sample to the AI provider in AI_PROVIDER (default workers-ai)
  *   npm run benchmark -- --ai --record  and stores the output for the public demonstration to replay
+ * --max-neurons N lowers or raises the Workers AI budget for the run (default 5000, never above the free 10000).
  * Writes benchmark/results.json and docs/BENCHMARK_RESULTS.md from what was executed, and nothing else.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,11 +13,33 @@ import { checkFile, sha256Hex } from '../shared/files';
 import { toFine } from '../shared/money';
 import type { Extraction, InvoiceData, InvoiceRecord } from '../shared/types';
 import { createRecord, recordExtraction } from '../shared/workflow';
-import { anthropicProvider, DEFAULT_ANTHROPIC_MODEL } from '../worker/providers/anthropic';
+import { anthropicProvider } from '../worker/providers/anthropic';
+import { ProviderError, type ExtractionProvider } from '../worker/providers/types';
+import { workersAiProvider } from '../worker/providers/workers-ai';
+import { workersAiRest } from './workers-ai-rest';
 
 const useAi = process.argv.includes('--ai');
 const record = process.argv.includes('--record');
-const model = process.env.AI_MODEL || DEFAULT_ANTHROPIC_MODEL;
+const flag = process.argv.indexOf('--max-neurons');
+const maxNeurons = Math.min(flag < 0 ? 5_000 : Number(process.argv[flag + 1]), 10_000);
+
+function chooseProvider(): ExtractionProvider {
+  const { AI_PROVIDER = 'workers-ai', AI_MODEL: model, ANTHROPIC_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN } = process.env;
+  const need = (value: string | undefined, name: string) => {
+    if (value) return value;
+    console.error(`Set ${name} to run the ${AI_PROVIDER} benchmark.`);
+    process.exit(1);
+  };
+  if (AI_PROVIDER === 'anthropic') {
+    return anthropicProvider({ apiKey: need(ANTHROPIC_API_KEY, 'ANTHROPIC_API_KEY'), model, baseURL: 'https://api.anthropic.com', timeoutMs: 60_000 });
+  }
+  if (AI_PROVIDER !== 'workers-ai') {
+    console.error('AI_PROVIDER must be workers-ai or anthropic.');
+    process.exit(1);
+  }
+  const client = workersAiRest(need(CLOUDFLARE_ACCOUNT_ID, 'CLOUDFLARE_ACCOUNT_ID'), need(CLOUDFLARE_API_TOKEN, 'CLOUDFLARE_API_TOKEN'));
+  return workersAiProvider(client, { model, timeoutMs: 60_000 });
+}
 
 interface Score { correct: number; total: number }
 interface Miss { sample: string; field: string; expected: string | null; actual: string | null }
@@ -93,7 +116,7 @@ function compareFields(expected: InvoiceData, actual: InvoiceData): { field: str
 }
 
 async function evaluateExtraction() {
-  const provider = anthropicProvider({ apiKey: process.env.ANTHROPIC_API_KEY || 'injected-by-proxy', model, baseURL: 'https://api.anthropic.com', timeoutMs: 120_000 });
+  const provider = chooseProvider();
   const results = new Map<string, Extraction>();
   const fields: Score = { correct: 0, total: 0 };
   const misses: Miss[] = [];
@@ -101,14 +124,21 @@ async function evaluateExtraction() {
   const times: number[] = [];
   let invented = 0;
   let injectionFlags = 0;
+  const usage = { inputTokens: 0, outputTokens: 0, neurons: 0 };
   const one = async (sample: Sample) => {
     const bytes = new Uint8Array(readFileSync(`public/samples/${sample.file}`));
     const type = checkFile(bytes);
     if (!type.ok) throw new Error(type.message);
+    // Reserve the worst case first, as the application does, so the run cannot pass its budget.
+    if (!(usage.neurons + provider.maxNeurons <= maxNeurons)) return void failures.push(`${sample.id}: not sent, the Neuron budget for this run was reached`);
+    usage.neurons += provider.maxNeurons;
     const started = performance.now();
     try {
-      const extraction = await provider.extract({ bytes, type: type.type });
+      const { extraction, usage: used } = await provider.extract({ bytes, type: type.type });
       times.push(performance.now() - started);
+      usage.neurons += used.neurons - provider.maxNeurons;
+      usage.inputTokens += used.inputTokens;
+      usage.outputTokens += used.outputTokens;
       results.set(sample.id, extraction);
       for (const f of compareFields(sample.truth.data, extraction.data)) {
         fields.total++;
@@ -120,12 +150,13 @@ async function evaluateExtraction() {
       }
       if (extraction.embeddedInstructions === sample.truth.embeddedInstructions) injectionFlags++;
     } catch (error) {
+      if (error instanceof ProviderError && error.neurons != null) usage.neurons += error.neurons - provider.maxNeurons;
       failures.push(`${sample.id}: ${(error as Error).message}`);
     }
   };
   const queue = [...SAMPLES];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let s = queue.shift(); s; s = queue.shift()) await one(s); }));
-  return { results, summary: { provider: provider.id, samples: results.size, fields, needingCorrection: misses.length, invented, injectionFlags, averageMs: times.length ? mean(times) : null, slowestMs: times.length ? Math.max(...times) : null, misses, failures } };
+  return { results, summary: { provider: provider.id, samples: results.size, fields, needingCorrection: misses.length, invented, injectionFlags, usage, averageMs: times.length ? mean(times) : null, slowestMs: times.length ? Math.max(...times) : null, misses, failures } };
 }
 
 const rules = await evaluatePipeline(new Map(SAMPLES.map((s) => [s.id, s.truth])));
@@ -180,15 +211,20 @@ const report = [
         `| Duplicate results matching the expected matches, using AI output | ${pct(ai.pipeline.duplicates)} |`,
         `| Average extraction time | ${ai.averageMs == null ? 'n/a' : `${(ai.averageMs / 1000).toFixed(1)} s`} |`,
         `| Slowest extraction | ${ai.slowestMs == null ? 'n/a' : `${(ai.slowestMs / 1000).toFixed(1)} s`} |`,
+        `| Tokens for successful extractions | ${ai.usage.inputTokens} in, ${ai.usage.outputTokens} out |`,
+        ...(ai.provider.startsWith('workers-ai:')
+          ? [`| Workers AI Neurons, including failed calls | ${ai.usage.neurons.toFixed(1)} (${(ai.usage.neurons / 100).toFixed(1)}% of the free 10,000 per day), ${(ai.usage.neurons / SAMPLES.length).toFixed(1)} per invoice |`]
+          : []),
         ...missTable([...ai.misses, ...ai.pipeline.misses]),
         ...(ai.failures.length ? ['', 'Failed calls:', '', ...ai.failures.map((f) => `- ${f}`)] : []),
       ]
-    : ['**Not executed.** No AI provider credential was available for this run, so there is no measured extraction accuracy, extraction time or correction count. Run `npm run benchmark -- --ai` to measure them.']),
+    : ['**Not executed.** This run did not include the AI provider, so there is no measured extraction accuracy, extraction time or correction count. Run `npm run benchmark -- --ai` to measure them.']),
   '',
   '## Reading these numbers',
   '',
   '- The dataset is small, synthetic and cleanly printed. Results on real invoices will differ and must be measured separately.',
   '- The expected results and the rules were written by the same author. A full score shows that the rules behave as designed, not that they cover every real invoice.',
+  '- Neurons are the figures Cloudflare reports for each call. A call with unknown usage is counted at its maximum.',
   '- Manual entry time has not been measured. [BENCHMARKING.md](BENCHMARKING.md) explains how to measure it. No time saving is claimed until then.',
   '',
 ].join('\n');

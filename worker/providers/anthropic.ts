@@ -22,6 +22,7 @@ export function anthropicProvider(options: {
   });
   return {
     id: `anthropic:${model}`,
+    maxNeurons: 0,
     async extract({ bytes, type }) {
       const data = bytesToBase64(bytes);
       const document: Anthropic.Beta.BetaContentBlockParam =
@@ -47,7 +48,10 @@ export function anthropicProvider(options: {
         if (response.stop_reason !== 'end_turn') {
           throw new ProviderError('invalid_output', 'The AI provider returned an incomplete result.');
         }
-        return normalizeExtraction(extractionSchema.parse(JSON.parse(text)));
+        return {
+          extraction: normalizeExtraction(extractionSchema.parse(JSON.parse(text))),
+          usage: { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens, neurons: 0 },
+        };
       } catch (error) {
         throw translate(error);
       }

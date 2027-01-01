@@ -31,6 +31,13 @@ type Ctx = Context<App>;
  */
 const STALE_MS = 5 * 60_000;
 
+/** Cloudflare's free Workers AI allowance per UTC day. Configuration can lower this ceiling but never raise it. */
+const FREE_NEURONS_PER_DAY = 10_000;
+const dailyLimits = (env: Env) => ({
+  calls: Number(env.DAILY_EXTRACTION_LIMIT ?? 50),
+  neurons: Math.min(Number(env.DAILY_NEURON_LIMIT ?? 5_000), FREE_NEURONS_PER_DAY),
+});
+
 class HttpError extends Error {
   constructor(
     readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 503,
@@ -225,13 +232,14 @@ secured.post('/invoices/:id/extract', async (c) => {
   const now = new Date();
   const claimed: InvoiceRecord = { ...record, status: 'extracting', revision: record.revision + 1, updatedAt: now.toISOString() };
   await store.save({ record: claimed, events: [] }, record.revision);
-  if (!(await store.reserveExtraction(Number(c.env.DAILY_EXTRACTION_LIMIT ?? 50), now))) {
+  if (!(await store.reserveExtraction(dailyLimits(c.env), provider.maxNeurons, now))) {
     return fail(claimed, 'The daily limit for AI extraction has been reached. Try again tomorrow or enter the details manually.');
   }
 
   const started = Date.now();
   try {
-    const extraction = await provider.extract({ bytes, type: record.mimeType as 'application/pdf' });
+    const { extraction, usage } = await provider.extract({ bytes, type: record.mimeType as 'application/pdf' });
+    await store.settleNeurons(provider.maxNeurons, usage.neurons, now);
     const others = await candidatesFor(c, claimed, extraction.data);
     const change = recordExtraction(claimed, extraction, provider.id, Date.now() - started, others, new Date());
     await store.save(change, claimed.revision);
@@ -239,6 +247,8 @@ secured.post('/invoices/:id/extract', async (c) => {
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
     console.warn('Extraction failed', error.kind);
+    // Unknown usage, such as after a timeout, keeps the full reservation.
+    if (error.neurons != null) await store.settleNeurons(provider.maxNeurons, error.neurons, now);
     return fail(claimed, error.message);
   }
 });

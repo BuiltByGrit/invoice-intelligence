@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createSession, verifySession } from '../../worker/auth';
 import type { Env } from '../../worker/env';
 import worker from '../../worker/index';
-import { workersAiProvider } from '../../worker/providers/workers-ai';
+import { workersAiProvider, type WorkersAiClient } from '../../worker/providers/workers-ai';
 import type { AuditEvent, InvoiceData, InvoiceRecord } from '../../shared/types';
 
 const bindings = env as unknown as Env & { MIGRATION: string; DB: D1Database; OWNER_ACCESS_KEY: string };
@@ -260,7 +260,7 @@ describe('AI provider', () => {
     expect(ai).toHaveBeenCalledTimes(1);
   });
   it('stops at the daily limit', async () => {
-    await bindings.DB.prepare('INSERT INTO ai_usage VALUES (?, 1000)').bind(new Date().toISOString().slice(0, 10)).run();
+    await bindings.DB.prepare('INSERT INTO ai_usage (day, calls) VALUES (?, 1000)').bind(new Date().toISOString().slice(0, 10)).run();
     const { id } = await upload(pdf('limit'));
     expect((await invoice(await api('POST', `/invoices/${id}/extract`))).failureReason).toContain('daily limit');
     expect(ai).not.toHaveBeenCalled();
@@ -276,13 +276,92 @@ describe('AI provider', () => {
     expect(saved).toMatchObject({ status: 'needs_review', source: 'manual entry' });
     expect(saved.current!.total).toBe('113.00');
   });
-  it('adapts Workers AI responses to the same schema', async () => {
-    const run = vi.fn().mockResolvedValue({ response: `Here it is:\n${JSON.stringify(raw)}` });
-    const stub = { run, toMarkdown: vi.fn().mockResolvedValue({ format: 'markdown', data: 'INVOICE' }) } as unknown as Ai;
-    const provider = workersAiProvider(stub, { timeoutMs: 1000 });
-    expect((await provider.extract({ bytes: pdf('x'), type: 'application/pdf' })).data.total).toBe('113.00');
-    run.mockResolvedValue({ response: 'no' });
-    await expect(provider.extract({ bytes: pdf('x'), type: 'image/png' })).rejects.toMatchObject({ kind: 'invalid_output' });
+});
+
+describe('Workers AI provider', () => {
+  const answer = (value: unknown, extra: object = {}) => ({
+    choices: [{ message: { content: typeof value === 'string' ? value : JSON.stringify(value) }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 2000, completion_tokens: 1000 },
+    ...extra,
+  });
+  const USED = 46; // (2000 × 9,091 + 1000 × 27,273) / 1,000,000, rounded up
+  const run = vi.fn<WorkersAiClient['run']>();
+  const toMarkdown = vi.fn<WorkersAiClient['toMarkdown']>();
+  const client: WorkersAiClient = { run, toMarkdown };
+  const max = workersAiProvider(client, { timeoutMs: 1000 }).maxNeurons;
+  const extract = (id: string, vars: Partial<Env> = {}) =>
+    worker.fetch(
+      new Request(`${ORIGIN}/api/invoices/${id}/extract`, { method: 'POST', headers: { Origin: ORIGIN, Cookie: cookie } }),
+      { ...bindings, AI: client as unknown as Ai, AI_PROVIDER: 'workers-ai', AI_MODEL: '', ...vars },
+      {} as ExecutionContext,
+    );
+  const spent = () => bindings.DB.prepare('SELECT neurons FROM ai_usage').first<number>('neurons');
+  beforeEach(() => {
+    run.mockReset().mockImplementation(async () => answer(raw));
+    toMarkdown.mockReset().mockImplementation(async () => ({ format: 'markdown', data: 'INVOICE' }));
+  });
+
+  it('converts a PDF, requests schema-bound JSON and records the real usage', async () => {
+    const done = await invoice(await extract((await upload(pdf('wai'))).id));
+    expect(done).toMatchObject({ status: 'needs_review', source: 'workers-ai:@cf/google/gemma-4-26b-a4b-it' });
+    expect(done.current!.total).toBe('113.00');
+    expect(toMarkdown.mock.calls[0]![1]).toMatchObject({ conversionOptions: { pdf: { images: { convert: false } } } });
+    expect(run.mock.calls[0]![1]).toMatchObject({ response_format: { type: 'json_schema' }, chat_template_kwargs: { enable_thinking: false } });
+    expect(await spent()).toBe(USED);
+    expect(ai).not.toHaveBeenCalled();
+  });
+  it('sends images to the vision model without converting them', async () => {
+    await workersAiProvider(client, { timeoutMs: 1000 }).extract({ bytes: pdf('x'), type: 'image/png' });
+    expect(toMarkdown).not.toHaveBeenCalled();
+    expect(JSON.stringify(run.mock.calls[0]![1])).toContain('data:image/png;base64,');
+  });
+  it('refuses a call that could pass the Neuron budget, before making it', async () => {
+    const { id } = await upload(pdf('budget'));
+    const refused = await invoice(await extract(id, { DAILY_NEURON_LIMIT: String(max - 1) }));
+    expect(refused.failureReason).toContain('daily limit');
+    expect(toMarkdown).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect((await invoice(await extract(id, { DAILY_NEURON_LIMIT: String(max) }))).status).toBe('needs_review');
+  });
+  it('never lets simultaneous calls exceed the budget together', async () => {
+    const ids = await Promise.all(['a', 'b', 'c', 'd'].map(async (m) => (await upload(pdf(`sim-${m}`))).id));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    run.mockImplementation(async () => { await gate; return answer(raw); });
+    const all = Promise.all(ids.map(async (id) => invoice(await extract(id, { DAILY_NEURON_LIMIT: String(max * 2) }))));
+    await vi.waitFor(async () => expect(await bindings.DB.prepare("SELECT COUNT(*) AS n FROM invoices WHERE status = 'extraction_failed'").first('n')).toBe(2));
+    release();
+    expect((await all).filter((r) => r.status === 'needs_review')).toHaveLength(2);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+  it('caps the budget at the free allowance whatever is configured', async () => {
+    await bindings.DB.prepare('INSERT INTO ai_usage (day, calls, neurons) VALUES (?, 1, ?)').bind(new Date().toISOString().slice(0, 10), 10_000 - max + 1).run();
+    expect((await invoice(await extract((await upload(pdf('cap'))).id, { DAILY_NEURON_LIMIT: '9999999' }))).status).toBe('extraction_failed');
+    expect(run).not.toHaveBeenCalled();
+  });
+  it.each(['DAILY_NEURON_LIMIT', 'DAILY_EXTRACTION_LIMIT'] as const)('fails closed when %s is unreadable', async (name) => {
+    expect((await invoice(await extract((await upload(pdf('nan'))).id, { [name]: 'lots' }))).status).toBe('extraction_failed');
+    expect(run).not.toHaveBeenCalled();
+  });
+  it.each<[string, () => void, Partial<Env>, string, () => number]>([
+    ['a model without a known price', () => {}, { AI_MODEL: '@cf/zai-org/glm-5.3' }, 'approved list', () => 0],
+    ['an unreadable PDF', () => toMarkdown.mockImplementation(async () => ({ format: 'error' })), {}, 'No text', () => 0],
+    ['a scanned PDF without text', () => toMarkdown.mockImplementation(async () => ({ format: 'markdown', data: '# invoice.pdf\n## Contents\n### Page 1\n\n\n' })), {}, 'If it is a scan', () => 0],
+    ['an oversized PDF', () => toMarkdown.mockImplementation(async () => ({ format: 'markdown', data: 'x'.repeat(40_001) })), {}, 'too much text', () => 0],
+    ['output outside the schema', () => run.mockImplementation(async () => answer('{"approved":true}')), {}, 'schema', () => USED],
+    ['an empty reply', () => run.mockImplementation(async () => ({})), {}, 'schema', () => max],
+    ['truncated output', () => run.mockImplementation(async () => answer('{', { choices: [{ message: { content: '{' }, finish_reason: 'length' }] })), {}, 'incomplete', () => USED],
+    ['the free allowance running out', () => run.mockImplementation(async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); }), {}, '00:00 UTC', () => 0],
+    ['an outage', () => run.mockImplementation(async () => { throw new Error('secret detail'); }), {}, 'unavailable', () => max],
+    ['a timeout', () => run.mockImplementation(() => new Promise(() => {})), {}, 'in time', () => max],
+  ])('handles %s and accounts for its usage', async (_, arrange, vars, message, neurons) => {
+    arrange();
+    const failed = await invoice(await extract((await upload(pdf('bad'))).id, vars));
+    expect(failed.status).toBe('extraction_failed');
+    expect(failed.failureReason).toContain(message);
+    expect(failed.failureReason).not.toContain('secret');
+    expect(await spent()).toBe(neurons());
+    expect(ai, 'must never fall back to the paid provider').not.toHaveBeenCalled();
   });
 });
 

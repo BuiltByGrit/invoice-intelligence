@@ -223,17 +223,30 @@ export class Store {
     ]);
   }
 
-  /** Atomically reserve one AI call for today. False when the daily ceiling is reached. */
-  async reserveExtraction(limit: number, now: Date): Promise<boolean> {
-    if (limit < 1) return false;
+  /**
+   * Atomically reserve one AI call and its worst-case Neurons for today. False when either daily ceiling would be
+   * passed. Written so that an unreadable limit (NaN) refuses the call.
+   */
+  async reserveExtraction(limits: { calls: number; neurons: number }, neurons: number, now: Date): Promise<boolean> {
+    if (!(limits.calls >= 1) || !(neurons <= limits.neurons)) return false;
     const row = await this.db
       .prepare(
-        `INSERT INTO ai_usage (day, calls) VALUES (?1, 1)
-         ON CONFLICT (day) DO UPDATE SET calls = calls + 1 WHERE calls < ?2 RETURNING calls`,
+        `INSERT INTO ai_usage (day, calls, neurons) VALUES (?1, 1, ?3)
+         ON CONFLICT (day) DO UPDATE SET calls = calls + 1, neurons = neurons + ?3
+         WHERE calls < ?2 AND neurons + ?3 <= ?4 RETURNING calls`,
       )
-      .bind(now.toISOString().slice(0, 10), limit)
+      .bind(now.toISOString().slice(0, 10), limits.calls, neurons, limits.neurons)
       .first();
     return row != null;
+  }
+
+  /** Replace a reservation with what the call really used, rounded up. */
+  async settleNeurons(reserved: number, used: number, reservedAt: Date): Promise<void> {
+    if (reserved === used) return;
+    await this.db
+      .prepare('UPDATE ai_usage SET neurons = MAX(0, neurons + ?) WHERE day = ?')
+      .bind(Math.ceil(used) - reserved, reservedAt.toISOString().slice(0, 10))
+      .run();
   }
 
   /** Delete stored documents past retention. Extracted data and history remain until the owner deletes the invoice. */

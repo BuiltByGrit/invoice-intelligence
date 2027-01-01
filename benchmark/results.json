@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-12-31T22:24:49.412Z",
+  "executedAt": "2027-01-01T00:32:19.072Z",
   "node": "v22.24.0",
   "dataset": 14,
   "rules": {
@@ -12,8 +12,53 @@
       "total": 14
     },
     "misses": [],
-    "averageMs": 1.4020683571428623,
+    "averageMs": 1.168897571428565,
     "samples": 14
   },
-  "ai": null
+  "ai": {
+    "provider": "workers-ai:@cf/google/gemma-4-26b-a4b-it",
+    "samples": 14,
+    "fields": {
+      "correct": 382,
+      "total": 382
+    },
+    "needingCorrection": 0,
+    "invented": 0,
+    "injectionFlags": 12,
+    "usage": {
+      "inputTokens": 17194,
+      "outputTokens": 3928,
+      "neurons": 263.4363594055176
+    },
+    "averageMs": 3534.953436571428,
+    "slowestMs": 6112.037752,
+    "misses": [],
+    "failures": [],
+    "pipeline": {
+      "checks": {
+        "correct": 152,
+        "total": 154
+      },
+      "duplicates": {
+        "correct": 14,
+        "total": 14
+      },
+      "misses": [
+        {
+          "sample": "tax-exempt",
+          "field": "check: document",
+          "expected": "passed",
+          "actual": "warning"
+        },
+        {
+          "sample": "quebec-french",
+          "field": "check: document",
+          "expected": "passed",
+          "actual": "warning"
+        }
+      ],
+      "averageMs": 0.469099499999954,
+      "samples": 14
+    }
+  }
 }

@@ -84,6 +84,8 @@ const decimal = (v: string | null) => {
   const d = canonicalDecimal(v);
   return d == null ? cleanText(v, 40) : d.includes('.') ? d.replace(/\.?0+$/, '') : d;
 };
+/** A rate never needs a thousands separator, so a lone comma is a decimal mark: "9,975 %" is 9.975. */
+const rate = (v: string | null) => decimal(v && !v.includes('.') ? v.replace(/^([^,]*),([^,]*)$/, '$1.$2') : v);
 const magnitude = (v: string | null) => money(v)?.replace(/^-(?=\d)/, '') ?? null;
 
 export function normalizeData(input: InvoiceData): InvoiceData {
@@ -110,7 +112,7 @@ export function normalizeData(input: InvoiceData): InvoiceData {
     shipping: money(input.shipping),
     taxes: input.taxes.slice(0, 10).map((t) => ({
       type: t.type,
-      ratePercent: decimal(t.ratePercent),
+      ratePercent: rate(t.ratePercent),
       taxableAmount: money(t.taxableAmount),
       amount: money(t.amount),
     })),

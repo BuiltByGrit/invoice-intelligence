@@ -25,7 +25,7 @@ The AI never verifies amounts and never approves anything.
 | --- | --- | --- |
 | Access | Anyone, no account | Owner access key |
 | Invoices | 14 synthetic samples | Your uploads |
-| Extraction | Prepared reference data, labelled as such | Live AI provider |
+| Extraction | Prepared reference data, labelled as such | Live: Cloudflare Workers AI by default, Anthropic optional |
 | Checks, duplicates, review, export | Same code as the private workspace | Same code |
 | Storage | The visitor's own browser tab | Cloudflare D1 |
 
@@ -45,6 +45,7 @@ For the private workspace:
 ```sh
 cp .dev.vars.example .dev.vars   # then set your own values
 npm run build
+npx wrangler login               # local AI calls also use your Cloudflare allowance
 npm run dev:worker               # http://localhost:8787/workspace
 ```
 
@@ -57,7 +58,7 @@ npm run test:e2e         # browser tests; first run: npx playwright install chro
 npm run benchmark        # rules only; add -- --ai to measure live extraction
 ```
 
-Current results: [tests](docs/TEST_RESULTS.md) and [benchmark](docs/BENCHMARK_RESULTS.md). AI extraction accuracy has **not** been measured yet.
+Current results: [tests](docs/TEST_RESULTS.md) and [benchmark](docs/BENCHMARK_RESULTS.md). On 14 synthetic invoices, Workers AI read all 382 scored fields correctly, using 2.6% of Cloudflare's free daily allowance.
 
 ## Documentation
 

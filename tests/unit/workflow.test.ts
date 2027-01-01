@@ -181,3 +181,18 @@ it('normalizes provider output without inventing values', () => {
   expect(data).toMatchObject({ total: '1234.56', discount: '10.00', subtotal: 'illegible', dueDate: null });
   expect(uncertainFields).toEqual(['lineItems.0.quantity']);
 });
+
+it.each([
+  ['9,975 %', '9.975'],
+  ['9.975%', '9.975'],
+  ['5 %', '5'],
+  ['13,0 %', '13'],
+])('reads the tax rate %s as %s', (printed, expected) => {
+  const tax = { type: 'QST' as const, ratePercent: printed, taxableAmount: null, amount: '1,234' };
+  const { data } = normalizeExtraction({
+    vendorName: null, vendorAddress: null, invoiceNumber: null, invoiceDate: null, dueDate: null, currency: null, currencyMentions: [],
+    poNumber: null, lineItems: [], subtotal: null, discount: null, shipping: null, taxes: [tax], taxNote: null, total: null,
+    uncertainFields: [], embeddedInstructions: false,
+  });
+  expect(data.taxes[0]).toMatchObject({ ratePercent: expected, amount: '1234.00' });
+});
