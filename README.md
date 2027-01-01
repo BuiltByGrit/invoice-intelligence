@@ -1,5 +1,9 @@
 # Invoice Intelligence
 
+[![CI](https://github.com/BuiltByGrit/invoice-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiltByGrit/invoice-intelligence/actions/workflows/ci.yml)
+
+**[Try the live demo](https://invoice.michaelsharan.com/)** (synthetic invoices, no account needed)
+
 Accounts payable automation that reads an invoice with AI, checks the arithmetic with deterministic rules, screens for duplicates and leaves the approval to a person.
 
 ![Invoice list with check and duplicate results](docs/images/overview.png)
@@ -68,7 +72,6 @@ Current results: [tests](docs/TEST_RESULTS.md) and [benchmark](docs/BENCHMARK_RE
 - [Security, retention and limitations](docs/SECURITY.md)
 - [Benchmarking, including manual entry](docs/BENCHMARKING.md)
 - [Portfolio case study](docs/CASE_STUDY.md)
-- [Résumé wording](docs/RESUME.md)
 
 ## Out of scope
 
